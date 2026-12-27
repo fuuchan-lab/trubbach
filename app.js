@@ -1,6 +1,24 @@
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("sw.js").catch((err) => console.error("SW registration failed", err));
+    navigator.serviceWorker
+      .register("sw.js")
+      .then((registration) => {
+        // An installed app can stay open (or in the background) for days: check for a new version
+        // whenever it comes back to the foreground, and once an hour while it stays open.
+        const check = () => navigator.onLine && registration.update().catch(() => {});
+        document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && check());
+        setInterval(check, 60 * 60 * 1000);
+      })
+      .catch((err) => console.error("SW registration failed", err));
+  });
+  // When a new version takes over, reload once so the page itself is the latest too.
+  // (Not on the very first install, when there was no previous version.)
+  const hadController = !!navigator.serviceWorker.controller;
+  let reloaded = false;
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (!hadController || reloaded) return;
+    reloaded = true;
+    location.reload();
   });
 }
 
