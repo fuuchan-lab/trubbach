@@ -1,4 +1,4 @@
-const CACHE_NAME = "truebbach-dashboard-v1";
+const CACHE_NAME = "truebbach-dashboard-v2";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -27,7 +27,19 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return; // always hit the network for live API data
 
+  if (event.request.method !== "GET") return;
+
+  // Network first, so an installed app (home screen / PWA) always opens the latest version when online.
+  // The cached copy is only used offline, and is refreshed on every successful load.
   event.respondWith(
-    caches.match(event.request).then((cached) => cached || fetch(event.request))
+    fetch(event.request, { cache: "no-cache" })
+      .then((response) => {
+        if (response.ok) {
+          const copy = response.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+        }
+        return response;
+      })
+      .catch(() => caches.match(event.request, { ignoreSearch: true }).then((cached) => cached || Response.error()))
   );
 });
