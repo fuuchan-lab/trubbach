@@ -28,6 +28,7 @@ const LOCALE = LANG === "ja" ? "ja-JP" : "en-GB";
 
 const STRINGS = {
   ja: {
+    pageTitle: "Trübbach Dashboard — スイス時計・為替",
     subtitle: "スイスの現在時刻・為替レート・鉄道時計をリアルタイム表示",
     clockTitle: "スイス時刻",
     sbbNote: "実際のSBB時計は毎分の同期パルスで秒針が12時位置で一瞬停止する「stop2go」機構を再現しています。",
@@ -37,7 +38,7 @@ const STRINGS = {
     unitJpy: "円",
     oandaLinkTitle: "OANDAの為替換算ページを開く",
     oandaLinkText: "OANDAで見る ↗",
-    fxNote: "出典: Frankfurter API (欧州中央銀行 参考レート)。60秒ごとに自動更新します。",
+    fxNote: "出典: Frankfurter API (欧州中央銀行 参考レート)。10分ごとに自動更新します。",
     weatherTitle: "Trübbach(トリュバッハ)の天気",
     weatherNote: "出典: Open-Meteo (座標: Trübbach, Wartau SG)。10分ごとに自動更新します。月齢は天文計算による概算値です。",
     webcamTitle: "近くのライブカメラ",
@@ -51,7 +52,7 @@ const STRINGS = {
     busNote: "出典: opendata.ch 公共交通機関API。30秒ごとに自動更新します。",
     qrCodeAlt: "このページのQRコード",
     qrCaption: "このアプリのダウンロードはこちら",
-    hotelLinkTitle: "出張・出張時のホテル予約におすすめ",
+    hotelLinkTitle: "出張時のホテル予約におすすめ",
     hotelLinkText: "🏨 スイスのホテル予約 (Booking.com)",
     installTitle: "アプリとしての登録方法",
     installIosLabel: "iPhone:",
@@ -82,6 +83,7 @@ const STRINGS = {
     unknownWeather: "不明",
   },
   en: {
+    pageTitle: "Trübbach Dashboard — Swiss Clock & FX",
     subtitle: "Live Swiss time, exchange rate and railway clock",
     clockTitle: "Swiss Time",
     sbbNote: "Recreates the real SBB clock's \"stop2go\" mechanism: the second hand sweeps in 58.5s, then pauses at 12 for 1.5s until the next minute's sync pulse.",
@@ -91,7 +93,7 @@ const STRINGS = {
     unitJpy: "JPY",
     oandaLinkTitle: "Open OANDA's currency converter",
     oandaLinkText: "View on OANDA ↗",
-    fxNote: "Source: Frankfurter API (ECB reference rates). Refreshes every 60s.",
+    fxNote: "Source: Frankfurter API (ECB reference rates). Refreshes every 10 min.",
     weatherTitle: "Weather in Trübbach",
     weatherNote: "Source: Open-Meteo (coordinates: Trübbach, Wartau SG). Refreshes every 10 min. Moon phase is an astronomical approximation.",
     webcamTitle: "Nearby Live Camera",
@@ -144,6 +146,7 @@ function tr(key, ...args) {
 
 function applyStaticTranslations() {
   document.documentElement.lang = LANG;
+  document.title = tr("pageTitle");
   document.querySelectorAll("[data-i18n]").forEach((el) => {
     const key = el.getAttribute("data-i18n");
     if (STRINGS[LANG][key]) el.textContent = tr(key);
@@ -161,6 +164,37 @@ applyStaticTranslations();
 
 const ZURICH_TZ = "Europe/Zurich";
 
+// Run `refresh` now and then every `intervalMs`, but only while the page is visible.
+// Coming back to a page that has been hidden for longer than that refreshes it straight away.
+function poll(refresh, intervalMs) {
+  let lastRun = 0;
+  const run = () => {
+    lastRun = Date.now();
+    refresh();
+  };
+  run();
+  setInterval(() => !document.hidden && run(), intervalMs);
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && Date.now() - lastRun >= intervalMs) run();
+  });
+}
+
+async function fetchJson(url) {
+  const res = await fetch(url, { signal: AbortSignal.timeout?.(15_000) });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.json();
+}
+
+function updatedStamp() {
+  return `${tr("updatedPrefix")}${new Date().toLocaleTimeString(LOCALE, { timeZone: ZURICH_TZ })}`;
+}
+
+// For third-party text that goes into innerHTML.
+function escapeHtml(value) {
+  const entities = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+  return String(value).replace(/[&<>"']/g, (c) => entities[c]);
+}
+
 const digitalTimeEl = document.getElementById("digitalTime");
 const digitalDateEl = document.getElementById("digitalDate");
 const holidayLabelEl = document.getElementById("holidayLabel");
@@ -168,7 +202,7 @@ const statusLightEl = document.getElementById("statusLight");
 
 const timeFormatter = new Intl.DateTimeFormat("en-GB", {
   timeZone: ZURICH_TZ,
-  hour12: false,
+  hourCycle: "h23",
   hour: "2-digit",
   minute: "2-digit",
   second: "2-digit",
@@ -268,8 +302,7 @@ function getHolidayName(year, month, day) {
   return entry ? entry[LANG] : undefined;
 }
 
-function updateDigitalClock(date) {
-  const { hours, minutes, seconds } = getZurichParts(date);
+function updateDigitalClock(date, { hours, minutes, seconds }) {
   const pad = (n) => String(n).padStart(2, "0");
   digitalTimeEl.textContent = `${pad(hours)}:${pad(minutes)}:${pad(seconds)}`;
   digitalDateEl.textContent = dateFormatter.format(date);
@@ -279,11 +312,7 @@ function updateDigitalClock(date) {
   const isWeekend = weekday === 0 || weekday === 6;
   const holidayName = getHolidayName(year, month, day);
 
-  if (holidayName || isWeekend) {
-    digitalDateEl.classList.add("is-holiday");
-  } else {
-    digitalDateEl.classList.remove("is-holiday");
-  }
+  digitalDateEl.classList.toggle("is-holiday", Boolean(holidayName) || isWeekend);
   if (holidayName) {
     holidayLabelEl.textContent = holidayName;
     holidayLabelEl.hidden = false;
@@ -345,30 +374,44 @@ function buildTicks() {
 // then rests at the 12 position for 1.5s until the next minute's sync pulse.
 const SWEEP_SECONDS = 58.5;
 
-function updateSbbClock(date) {
-  const { hours, minutes, seconds } = getZurichParts(date);
-  const ms = date.getMilliseconds();
-  const secondsElapsed = seconds + ms / 1000;
+// The hour and minute hands only need to move when the second changes.
+function updateSlowHands({ hours, minutes }) {
+  hourHand.setAttribute("transform", `rotate(${((hours % 12) + minutes / 60) * 30} 100 100)`);
+  minuteHand.setAttribute("transform", `rotate(${minutes * 6} 100 100)`);
+}
 
-  const hourAngle = ((hours % 12) + minutes / 60) * 30;
-  const minuteAngle = minutes * 6;
-  const secondAngle =
-    secondsElapsed <= SWEEP_SECONDS ? (secondsElapsed / SWEEP_SECONDS) * 360 : 360;
+let secondTransform = "";
 
-  hourHand.setAttribute("transform", `rotate(${hourAngle} 100 100)`);
-  minuteHand.setAttribute("transform", `rotate(${minuteAngle} 100 100)`);
-  secondGroup.setAttribute("transform", `rotate(${secondAngle} 100 100)`);
+function updateSecondHand(secondsElapsed) {
+  const angle = Math.min(secondsElapsed / SWEEP_SECONDS, 1) * 360;
+  const transform = `rotate(${angle.toFixed(2)} 100 100)`;
+  if (transform === secondTransform) return; // resting at 12
+  secondTransform = transform;
+  secondGroup.setAttribute("transform", transform);
 }
 
 buildTicks();
 
+// The tip of the second hand moves only about 3px per second at this size, so 20 steps a second
+// already look continuous. Redrawing at the display's full 60-120Hz would just drain the battery.
+const CLOCK_STEP_MS = 50;
+let shownSecond = null;
+let zurichNow;
+
 function tick() {
   const now = new Date();
-  updateDigitalClock(now);
-  updateSbbClock(now);
-  requestAnimationFrame(tick);
+  const epochSecond = Math.floor(now.getTime() / 1000);
+  if (epochSecond !== shownSecond) {
+    shownSecond = epochSecond;
+    zurichNow = getZurichParts(now);
+    updateDigitalClock(now, zurichNow);
+    updateSlowHands(zurichNow);
+  }
+  updateSecondHand(zurichNow.seconds + now.getMilliseconds() / 1000);
+  // requestAnimationFrame pauses by itself while the page is hidden.
+  setTimeout(() => requestAnimationFrame(tick), CLOCK_STEP_MS);
 }
-requestAnimationFrame(tick);
+tick();
 
 // --- CHF -> JPY exchange rate + calculator ---
 const fxHeadlineEl = document.getElementById("fxHeadline");
@@ -380,7 +423,8 @@ const fxOandaLinkEl = document.getElementById("fxOandaLink");
 let currentChfToJpyRate = null;
 
 function sanitizeNumericString(str) {
-  let cleaned = str.replace(/[^\d.]/g, "");
+  // NFKC turns full-width digits from a Japanese IME into ASCII ones.
+  let cleaned = str.normalize("NFKC").replace(/。/g, ".").replace(/[^\d.]/g, "");
   const firstDot = cleaned.indexOf(".");
   if (firstDot !== -1) {
     cleaned = cleaned.slice(0, firstDot + 1) + cleaned.slice(firstDot + 1).replace(/\./g, "");
@@ -406,26 +450,45 @@ function formatCalcResult(value) {
   return formatNumberWithCommas(String(roundForDisplay(value)));
 }
 
-function attachThousandsFormatting(inputEl) {
-  inputEl.addEventListener("input", () => {
+// The field the user typed in last is the source; the other one is calculated from it.
+let fxSourceEl = fxCalcChfEl;
+
+function attachAmountInput(inputEl) {
+  const reformat = () => {
     const cursorFromEnd = inputEl.value.length - inputEl.selectionStart;
-    const cleaned = sanitizeNumericString(inputEl.value);
-    const formatted = formatNumberWithCommas(cleaned);
+    const formatted = formatNumberWithCommas(sanitizeNumericString(inputEl.value));
     inputEl.value = formatted;
     const newPos = Math.max(0, formatted.length - cursorFromEnd);
     inputEl.setSelectionRange(newPos, newPos);
+  };
+  const onInput = (event) => {
+    fxSourceEl = inputEl;
+    if (!event.isComposing) reformat(); // rewriting the value would break an IME mid-composition
+    recalc();
+  };
+  inputEl.addEventListener("input", onInput);
+  inputEl.addEventListener("compositionend", onInput);
+  // Deleting a comma would only bring it straight back, so step over it to the digit.
+  inputEl.addEventListener("beforeinput", (event) => {
+    const { selectionStart: start, selectionEnd: end, value } = inputEl;
+    if (start !== end) return;
+    if (event.inputType === "deleteContentBackward" && value[start - 1] === ",") {
+      inputEl.setSelectionRange(start - 1, start - 1);
+    } else if (event.inputType === "deleteContentForward" && value[start] === ",") {
+      inputEl.setSelectionRange(start + 1, start + 1);
+    }
   });
 }
 
 async function fetchFxRates() {
   try {
-    const url = "https://api.frankfurter.dev/v1/latest?base=CHF&symbols=JPY";
-    const res = await fetch(url);
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const data = await res.json();
-    renderFxRates(data);
+    renderFxRates(await fetchJson("https://api.frankfurter.dev/v1/latest?base=CHF&symbols=JPY"));
   } catch (err) {
-    fxHeadlineEl.textContent = tr("fxRateFailed");
+    // Keep showing the last known rate if there is one.
+    if (currentChfToJpyRate === null) {
+      fxHeadlineEl.textContent = tr("fxRateFailed");
+      fxHeadlineEl.classList.add("is-error");
+    }
     console.error("FX fetch failed", err);
   }
 }
@@ -435,29 +498,20 @@ function renderFxRates(data) {
   if (typeof rate !== "number") return;
   currentChfToJpyRate = rate;
   fxHeadlineEl.textContent = `1 CHF = ${rate.toFixed(2)} ${tr("unitJpy")}`;
-  const now = new Date();
-  fxUpdatedEl.textContent = `${tr("updatedPrefix")}${now.toLocaleTimeString(LOCALE)} (${tr("asOfPrefix")}${data.date})`;
-  recalcFromChf();
+  fxHeadlineEl.classList.remove("is-error");
+  fxUpdatedEl.textContent = `${updatedStamp()} (${tr("asOfPrefix")}${data.date})`;
+  recalc();
 }
 
-function recalcFromChf() {
+function recalc() {
   if (currentChfToJpyRate === null) return;
-  const chf = parseNumericInput(fxCalcChfEl.value);
-  if (Number.isNaN(chf)) {
-    fxCalcJpyEl.value = "";
+  const fromChf = fxSourceEl === fxCalcChfEl;
+  const targetEl = fromChf ? fxCalcJpyEl : fxCalcChfEl;
+  const amount = parseNumericInput(fxSourceEl.value);
+  if (Number.isNaN(amount)) {
+    targetEl.value = "";
   } else {
-    fxCalcJpyEl.value = formatCalcResult(chf * currentChfToJpyRate);
-  }
-  updateOandaLink();
-}
-
-function recalcFromJpy() {
-  if (currentChfToJpyRate === null) return;
-  const jpy = parseNumericInput(fxCalcJpyEl.value);
-  if (Number.isNaN(jpy)) {
-    fxCalcChfEl.value = "";
-  } else {
-    fxCalcChfEl.value = formatCalcResult(jpy / currentChfToJpyRate);
+    targetEl.value = formatCalcResult(fromChf ? amount * currentChfToJpyRate : amount / currentChfToJpyRate);
   }
   updateOandaLink();
 }
@@ -472,13 +526,11 @@ function updateOandaLink() {
   fxOandaLinkEl.href = `https://www.oanda.com/currency-converter/en/?from=JPY&to=CHF&amount=${amount}`;
 }
 
-attachThousandsFormatting(fxCalcChfEl);
-attachThousandsFormatting(fxCalcJpyEl);
-fxCalcChfEl.addEventListener("input", recalcFromChf);
-fxCalcJpyEl.addEventListener("input", recalcFromJpy);
+attachAmountInput(fxCalcChfEl);
+attachAmountInput(fxCalcJpyEl);
 
-fetchFxRates();
-setInterval(fetchFxRates, 60_000);
+// The source publishes new reference rates only once per working day.
+poll(fetchFxRates, 10 * 60_000);
 
 // --- Trübbach / Evatec AG weather (Open-Meteo, no API key required) ---
 // Evatec AG's headquarters (Hauptstrasse 1a) sits in Trübbach, a village in
@@ -535,15 +587,13 @@ const weatherUpdatedEl = document.getElementById("weatherUpdated");
 const sunTimesEl = document.getElementById("sunTimes");
 
 async function fetchWeather() {
+  updateMoonPhase(); // computed locally, so it shows even when the API is unreachable
   try {
     const url =
       `https://api.open-meteo.com/v1/forecast?latitude=${TRUEBBACH_LAT}&longitude=${TRUEBBACH_LON}` +
       `&current=temperature_2m,weather_code,pressure_msl,relative_humidity_2m,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset` +
       `&timezone=Europe%2FZurich&forecast_days=5`;
-    const res = await fetch(url);
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const data = await res.json();
-    renderWeather(data);
+    renderWeather(await fetchJson(url));
   } catch (err) {
     weatherDescEl.textContent = tr("weatherFailed");
     console.error("Weather fetch failed", err);
@@ -591,7 +641,6 @@ function renderWeather(data) {
     Math.round(data.current.relative_humidity_2m),
     data.current.wind_speed_10m.toFixed(1)
   );
-  updateMoonPhase();
 
   const sunrise = data.daily.sunrise[0].split("T")[1];
   const sunset = data.daily.sunset[0].split("T")[1];
@@ -618,11 +667,10 @@ function renderWeather(data) {
     })
     .join("");
 
-  weatherUpdatedEl.textContent = `${tr("updatedPrefix")}${new Date().toLocaleTimeString(LOCALE)}`;
+  weatherUpdatedEl.textContent = updatedStamp();
 }
 
-fetchWeather();
-setInterval(fetchWeather, 10 * 60_000);
+poll(fetchWeather, 10 * 60_000);
 
 // --- Trübbach, Oberstufenzentrum bus departures (opendata.ch transport API) ---
 const busListEl = document.getElementById("busList");
@@ -633,9 +681,7 @@ let cachedStationId = null;
 async function resolveStationId() {
   if (cachedStationId) return cachedStationId;
   const url = `https://transport.opendata.ch/v1/locations?query=${encodeURIComponent(BUS_STATION_QUERY)}&type=station`;
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const data = await res.json();
+  const data = await fetchJson(url);
   const match = data.stations && data.stations[0];
   if (!match || !match.id) throw new Error("station not found");
   cachedStationId = match.id;
@@ -652,15 +698,29 @@ function formatCountdown(minutes) {
 
 const BUS_DISPLAY_COUNT = 4;
 
+let lastDepartures = [];
+
+// Scheduled departure plus the reported delay, or null if the API gives no time.
+function expectedDeparture(entry) {
+  const iso = entry.stop && entry.stop.departure;
+  return iso ? new Date(iso).getTime() + (entry.stop.delay || 0) * 60_000 : null;
+}
+
 async function fetchBusDepartures() {
   try {
     const id = await resolveStationId();
-    const res = await fetch(`https://transport.opendata.ch/v1/stationboard?id=${encodeURIComponent(id)}&limit=${BUS_DISPLAY_COUNT}`);
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const data = await res.json();
-    renderBusDepartures(data.stationboard || []);
+    const data = await fetchJson(`https://transport.opendata.ch/v1/stationboard?id=${encodeURIComponent(id)}&limit=${BUS_DISPLAY_COUNT}`);
+    lastDepartures = data.stationboard || [];
+    renderBusDepartures(lastDepartures);
+    busUpdatedEl.textContent = updatedStamp();
   } catch (err) {
-    busListEl.innerHTML = `<li class="bus-item bus-item--loading">${tr("busFailed")}</li>`;
+    // Fall back to the buses already known that have not left yet; the timestamp shows their age.
+    const upcoming = lastDepartures.filter((entry) => expectedDeparture(entry) > Date.now());
+    if (upcoming.length) {
+      renderBusDepartures(upcoming);
+    } else {
+      busListEl.innerHTML = `<li class="bus-item bus-item--loading">${tr("busFailed")}</li>`;
+    }
     console.error("Bus fetch failed", err);
   }
 }
@@ -676,28 +736,25 @@ function renderBusDepartures(entries) {
       const line = entry.category ? `${entry.category}${entry.number || ""}` : entry.name || "-";
       const dest = entry.to || "-";
       const departureIso = entry.stop && entry.stop.departure;
-      const departureDate = departureIso ? new Date(departureIso) : null;
-      const timeStr = departureDate
-        ? departureDate.toLocaleTimeString(LOCALE, { hour: "2-digit", minute: "2-digit", timeZone: ZURICH_TZ })
+      const timeStr = departureIso
+        ? new Date(departureIso).toLocaleTimeString(LOCALE, { hour: "2-digit", minute: "2-digit", timeZone: ZURICH_TZ })
         : "--:--";
-      const minutesUntil = departureDate ? Math.round((departureDate.getTime() - now) / 60000) : null;
-      const countdown = minutesUntil !== null ? formatCountdown(minutesUntil) : "";
+      const expected = expectedDeparture(entry);
+      const countdown = expected !== null ? formatCountdown(Math.round((expected - now) / 60000)) : "";
       const delay = entry.stop && entry.stop.delay;
-      const delayStr = delay ? `<span class="bus-delay">${tr("delaySuffix", delay)}</span>` : "";
+      const delayStr = delay ? `<span class="bus-delay">${escapeHtml(tr("delaySuffix", delay))}</span>` : "";
       return `
         <li class="bus-item">
-          <span class="bus-line">${line}</span>
-          <span class="bus-dest">${tr("busDest", dest)}</span>
+          <span class="bus-line">${escapeHtml(line)}</span>
+          <span class="bus-dest">${escapeHtml(tr("busDest", dest))}</span>
           <span class="bus-countdown">${countdown}</span>
           <span class="bus-time">${tr("busDeparts", timeStr)}${delayStr}</span>
         </li>`;
     })
     .join("");
-  busUpdatedEl.textContent = `${tr("updatedPrefix")}${new Date().toLocaleTimeString(LOCALE)}`;
 }
 
-fetchBusDepartures();
-setInterval(fetchBusDepartures, 30_000);
+poll(fetchBusDepartures, 30_000);
 
 // --- Nearby live webcam (Balzers, MeteoNews) ---
 const WEBCAM_IMAGE_URL = "https://webcams.meteonews.net/webcams/orig/10116.jpg";
@@ -709,10 +766,12 @@ function refreshWebcamImage() {
   webcamImgEl.src = `${WEBCAM_IMAGE_URL}?t=${Date.now()}`;
 }
 
-webcamImgEl.addEventListener("error", () => {
-  webcamFrameEl.hidden = true;
-  webcamFallbackEl.hidden = false;
-}, { once: true });
+// A failed load shows the link card; the next successful one brings the picture back.
+function showWebcam(ok) {
+  webcamFrameEl.hidden = !ok;
+  webcamFallbackEl.hidden = ok;
+}
+webcamImgEl.addEventListener("load", () => showWebcam(true));
+webcamImgEl.addEventListener("error", () => showWebcam(false));
 
-refreshWebcamImage();
-setInterval(refreshWebcamImage, 60_000);
+poll(refreshWebcamImage, 60_000);

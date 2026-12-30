@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Trübbach Dashboard — スイス時計・為替</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23d52b1e'/%3E%3Crect x='13' y='6' width='6' height='20' fill='%23fff'/%3E%3Crect x='6' y='13' width='20' height='6' fill='%23fff'/%3E%3C/svg%3E">
 <link rel="manifest" href="manifest.json">
@@ -25,14 +25,14 @@
       <h2><span data-i18n="clockTitle">スイス時刻</span> <span class="tz">(Europe/Zurich)</span></h2>
       <div class="clock-combo">
         <div class="sbb-clock-wrap">
-          <svg id="sbbClock" viewBox="0 0 200 200" class="sbb-clock">
+          <svg viewBox="0 0 200 200" class="sbb-clock">
             <circle class="sbb-face" cx="100" cy="100" r="96"></circle>
             <g id="sbbTicks"></g>
             <line id="sbbHour" class="sbb-hand sbb-hand--hour" x1="100" y1="123" x2="100" y2="39"></line>
             <line id="sbbMinute" class="sbb-hand sbb-hand--minute" x1="100" y1="118" x2="100" y2="15"></line>
             <g id="sbbSecondGroup">
-              <line id="sbbSecond" class="sbb-hand sbb-hand--second" x1="100" y1="131" x2="100" y2="41"></line>
-              <circle id="sbbSecondDot" class="sbb-second-dot" cx="100" cy="41" r="9"></circle>
+              <line class="sbb-hand sbb-hand--second" x1="100" y1="131" x2="100" y2="41"></line>
+              <circle class="sbb-second-dot" cx="100" cy="41" r="9"></circle>
             </g>
             <circle class="sbb-hub" cx="100" cy="100" r="5"></circle>
           </svg>
@@ -41,10 +41,10 @@
           <div class="digital-time" id="digitalTime">--:--:--</div>
           <div class="digital-date-line">
             <span class="status-light" id="statusLight" title=""></span>
-            <span class="digital-date" id="digitalDate">----年--月--日 (-)</span>
+            <span class="digital-date" id="digitalDate">--</span>
           </div>
           <div class="holiday-label" id="holidayLabel" hidden></div>
-          <div class="sun-times" id="sunTimes">日出 --:-- / 日没 --:--</div>
+          <div class="sun-times" id="sunTimes">--:-- / --:--</div>
         </div>
       </div>
       <p class="sbb-note" data-i18n="sbbNote">実際のSBB時計は毎分の同期パルスで秒針が12時位置で一瞬停止する「stop2go」機構を再現しています。</p>
@@ -53,18 +53,18 @@
     <section class="panel panel--fx">
       <h2><span data-i18n="fxTitle">スイスフラン (CHF) 為替レート</span></h2>
       <div class="fx-headline-row">
-        <div class="fx-headline" id="fxHeadline">1 CHF = ---- 円</div>
+        <div class="fx-headline" id="fxHeadline">1 CHF = ----</div>
         <a class="link-btn fx-oanda-link" id="fxOandaLink" href="https://www.oanda.com/currency-converter/en/?from=JPY&to=CHF&amount=1" target="_blank" rel="noopener" data-i18n-title="oandaLinkTitle" title="OANDAの為替換算ページを開く">
           <span data-i18n="oandaLinkText">OANDAで見る ↗</span>
         </a>
       </div>
-      <p class="fx-updated" id="fxUpdated">最終更新: --</p>
+      <p class="fx-updated" id="fxUpdated">--</p>
 
       <div class="fx-calc">
         <div class="fx-calc__field">
           <label for="fxCalcChf" data-i18n="fxLabelChf">スイスフラン</label>
           <div class="fx-calc__input-wrap">
-            <input type="text" id="fxCalcChf" inputmode="decimal" autocomplete="off" placeholder="0" value="1">
+            <input type="text" id="fxCalcChf" inputmode="decimal" autocomplete="off" maxlength="15" placeholder="0" value="1">
             <span class="fx-calc__unit">CHF</span>
           </div>
         </div>
@@ -72,36 +72,36 @@
         <div class="fx-calc__field">
           <label for="fxCalcJpy" data-i18n="fxLabelJpy">日本円</label>
           <div class="fx-calc__input-wrap">
-            <input type="text" id="fxCalcJpy" inputmode="decimal" autocomplete="off" placeholder="0">
+            <input type="text" id="fxCalcJpy" inputmode="decimal" autocomplete="off" maxlength="15" placeholder="0">
             <span class="fx-calc__unit" data-i18n="unitJpy">円</span>
           </div>
         </div>
       </div>
 
-      <p class="fx-note" data-i18n="fxNote">出典: Frankfurter API (欧州中央銀行 参考レート)。60秒ごとに自動更新します。</p>
+      <p class="fx-note" data-i18n="fxNote">出典: Frankfurter API (欧州中央銀行 参考レート)。10分ごとに自動更新します。</p>
     </section>
 
     <section class="panel panel--weather">
       <h2><span data-i18n="weatherTitle">Trübbach(トリュバッハ)の天気</span></h2>
-      <div class="weather-current" id="weatherCurrent">
+      <div class="weather-current">
         <div class="weather-icon" id="weatherIcon">⛅</div>
         <div class="weather-current-info">
           <div class="weather-temp" id="weatherTemp">--°C</div>
           <div class="weather-desc" id="weatherDesc" data-i18n="loading">読み込み中...</div>
-          <div class="weather-pressure" id="weatherPressure">気圧: -- hPa</div>
-          <div class="weather-extra" id="weatherExtra">湿度: --% ・ 風速: -- km/h</div>
+          <div class="weather-pressure" id="weatherPressure">-- hPa</div>
+          <div class="weather-extra" id="weatherExtra">--</div>
         </div>
       </div>
-      <div class="weather-moon" id="weatherMoon">🌔 月齢 -- (--)</div>
+      <div class="weather-moon" id="weatherMoon">--</div>
       <div class="weather-forecast" id="weatherForecast"></div>
-      <p class="fx-updated" id="weatherUpdated">最終更新: --</p>
+      <p class="fx-updated" id="weatherUpdated">--</p>
       <p class="fx-note" data-i18n="weatherNote">出典: Open-Meteo (座標: Trübbach, Wartau SG)。10分ごとに自動更新します。月齢は天文計算による概算値です。</p>
     </section>
 
     <section class="panel panel--webcam">
       <h2><span data-i18n="webcamTitle">近くのライブカメラ</span> <span class="tz">Balzers, FL</span></h2>
       <div class="webcam-frame">
-        <img id="webcamImg" src="https://webcams.meteonews.net/webcams/orig/10116.jpg" data-i18n-alt="webcamAlt" alt="Balzers ライブカメラ" loading="lazy">
+        <img id="webcamImg" data-i18n-alt="webcamAlt" alt="Balzers ライブカメラ">
       </div>
       <a class="webcam-linkcard" id="webcamFallback" href="https://meteonews.ch/en/Webcam/W10116/Balzers" target="_blank" rel="noopener" hidden>
         <span class="webcam-linkcard__icon">📷</span>
@@ -121,17 +121,17 @@
       <ul class="bus-list" id="busList">
         <li class="bus-item bus-item--loading" data-i18n="loading">読み込み中...</li>
       </ul>
-      <p class="fx-updated" id="busUpdated">最終更新: --</p>
+      <p class="fx-updated" id="busUpdated">--</p>
       <p class="fx-note" data-i18n="busNote">出典: opendata.ch 公共交通機関API。30秒ごとに自動更新します。</p>
     </section>
 
-    <a class="link-btn hotel-link" href="https://www.booking.com/searchresults.html?ss=Tr%C3%BCbbach%2C+Switzerland" target="_blank" rel="noopener" data-i18n-title="hotelLinkTitle" title="出張・出張時のホテル予約におすすめ">
+    <a class="link-btn hotel-link" href="https://www.booking.com/searchresults.html?ss=Tr%C3%BCbbach%2C+Switzerland" target="_blank" rel="noopener" data-i18n-title="hotelLinkTitle" title="出張時のホテル予約におすすめ">
       <span data-i18n="hotelLinkText">🏨 スイスのホテル予約 (Booking.com)</span>
     </a>
 
     <footer class="dashboard__footer">
       <div class="install-guide">
-        <h3 data-i18n="installTitle">このアプリのダウンロード方法</h3>
+        <h3 data-i18n="installTitle">アプリとしての登録方法</h3>
         <dl>
           <dt data-i18n="installIosLabel">iPhone:</dt>
           <dd data-i18n="installIosSteps">Safariで開き、共有ボタン→「ホーム画面に追加」</dd>

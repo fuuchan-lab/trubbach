@@ -41,17 +41,25 @@ body::before {
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='w'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.012 0.12' numOctaves='4' seed='7' result='n'/%3E%3CfeColorMatrix in='n' type='matrix' values='0 0 0 0 0.55  0 0 0 0 0.35  0 0 0 0 0.16  0 0 0 0.9 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23w)'/%3E%3C/svg%3E");
   background-size: auto, 280px 280px;
   background-blend-mode: multiply, normal;
-  background-attachment: fixed, fixed;
 }
 
+/* Darken with a plain overlay rather than a filter on the whole background layer. */
 @media (prefers-color-scheme: dark) {
-  body::before { filter: brightness(0.5) contrast(1.1); }
+  body::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    background: rgba(0, 0, 0, 0.52);
+  }
 }
 
 .dashboard {
   max-width: 640px;
   margin: 0 auto;
-  padding: 14px 16px 20px;
+  /* env() keeps content clear of the notch and home indicator in the installed app. */
+  padding: max(14px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+    max(20px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
 }
 
 .dashboard__header {
@@ -330,6 +338,11 @@ body::before {
   white-space: nowrap;
 }
 
+.fx-headline.is-error {
+  font-size: 1rem;
+  white-space: normal;
+}
+
 .fx-oanda-link {
   flex-shrink: 0;
   margin-bottom: 0;
@@ -401,11 +414,6 @@ body::before {
   font-size: 0.98rem;
   font-variant-numeric: tabular-nums;
   outline: none;
-}
-
-.fx-calc__input-wrap input::-webkit-outer-spin-button,
-.fx-calc__input-wrap input::-webkit-inner-spin-button {
-  margin: 0;
 }
 
 .fx-calc__unit {
@@ -626,6 +634,15 @@ body::before {
   margin-left: 4px;
 }
 
+/* On phones, stack the departure time under the countdown so the destination has room. */
 @media (max-width: 480px) {
+  .bus-item:not(.bus-item--loading) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    column-gap: 10px;
+    padding: 5px 4px;
+  }
+  .bus-line, .bus-dest { grid-row: span 2; }
   .bus-dest { white-space: normal; }
+  .bus-countdown, .bus-time { grid-column: 3; }
 }
