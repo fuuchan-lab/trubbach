@@ -1,10 +1,11 @@
-const CACHE_NAME = "truebbach-dashboard-v4";
+const CACHE_NAME = "truebbach-dashboard-v5";
 const APP_SHELL = [
   "./",
   "./index.html",
   "./style.css",
   "./app.js",
   "./appver.js",
+  "./privacy.html",
   "./manifest.json",
   "./icons/icon-192.png",
   "./icons/icon-512.png",

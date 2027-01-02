@@ -646,3 +646,7 @@ body::before {
   .bus-dest { white-space: normal; }
   .bus-countdown, .bus-time { grid-column: 3; }
 }
+
+/* Footer row: privacy policy link and version */
+.app-foot{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:0 10px}
+.app-foot a{font:10px/1.6 system-ui,sans-serif;color:inherit;opacity:.7;padding:4px}

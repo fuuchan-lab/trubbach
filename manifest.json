@@ -2,6 +2,7 @@
   "name": "Trübbach Dashboard",
   "short_name": "Trübbach",
   "description": "スイス時刻・SBB鉄道時計・CHF/JPYレート・Trübbachの天気とバス時刻をリアルタイム表示",
+  "id": "/index.html",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
